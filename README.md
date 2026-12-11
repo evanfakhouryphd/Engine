@@ -4,4 +4,5 @@ A single-page scoring tool for startup pitch sessions. Three jurors grade each s
 
 - `index.html` is the whole app. Open `#juror-1`, `#juror-2`, `#juror-3` or `#master`.
 - Scores are stored in Supabase (`pitch_startups`, `pitch_scores`). Run `supabase/schema.sql` once to create the tables.
+- Each juror can leave notes per startup; the master sees them under that startup.
 - The page has no login. Anyone with the link can score and edit startups.

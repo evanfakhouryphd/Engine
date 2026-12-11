@@ -107,6 +107,10 @@ a{color:var(--accent)}
   .nav{display:flex;gap:8px}
   .nav button{padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:4px;font-weight:600}
   .nav button:disabled{opacity:.4;cursor:default}
+  .notes{display:flex;flex-direction:column;gap:6px;padding:14px 0;border-top:1px solid var(--line)}
+  .notes label{font-family:var(--display);font-weight:700;font-size:1.0625rem}
+  .notes textarea{width:100%;min-height:96px;resize:vertical;padding:10px 12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:inherit}
+  .notes small{color:var(--muted)}
   </style>
   <section id="v-sheet" hidden>
     <div class="sheetHead">
@@ -115,6 +119,11 @@ a{color:var(--accent)}
       <div class="scale"><span><b>1</b> Weak</span><span><b>3</b> Solid</span><span><b>5</b> Exceptional</span></div>
     </div>
     <div id="crits" style="margin-top:14px"></div>
+    <div class="notes">
+      <label for="noteBox">Notes</label>
+      <textarea id="noteBox" maxlength="600" placeholder="Comments on this startup. The master sees them."></textarea>
+      <small>Optional. Saved automatically and shown on the master scoreboard.</small>
+    </div>
     <div class="foot">
       <div><span class="muted">Your total</span> <span class="big num" id="myTotal">0</span><span class="muted num"> / 40</span> <span class="muted num" id="myCount"></span></div>
       <div class="nav"><button type="button" id="prevBtn">Previous</button><button type="button" id="nextBtn">Next</button></div>
@@ -130,7 +139,8 @@ a{color:var(--accent)}
   .row>summary::-webkit-details-marker{display:none}
   .rank{font-family:var(--display);font-weight:800;font-size:1.25rem;color:var(--muted)}
   .row.first .rank{color:var(--accent)}
-  .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .nm{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+  .nm b{flex:1 1 100%}
   .nm b{font-family:var(--display);font-size:1.125rem;overflow-wrap:anywhere}
   .chip{align-self:flex-start;font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
   .chip.final{background:var(--accent-soft);border-color:transparent;color:var(--ink)}
@@ -146,6 +156,9 @@ a{color:var(--accent)}
   .detail table{border-collapse:collapse;width:100%;font-size:.9375rem}
   .detail th,.detail td{padding:6px 8px;border-top:1px solid var(--line);text-align:center}
   .detail th:first-child,.detail td:first-child{text-align:left}
+  .jnotes{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .jnote{border-left:3px solid var(--accent);padding:2px 0 2px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .jnote b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
   .detail thead th{border-top:0;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
   @media (max-width:600px){.hrow,.row>summary{grid-template-columns:2rem 1fr 4.5rem}.js{grid-column:2/-1;grid-row:2;text-align:left;justify-items:start}.total{grid-column:3;grid-row:1}.hrow .js{display:none}}
   .addrow{display:flex;gap:8px;flex-wrap:wrap}
@@ -258,6 +271,7 @@ function buildSheet(){
     })(v)}
     row.appendChild(g);box.appendChild(row);
   });
+  var nb=$("noteBox"),cur=scoreOf(S.sel,S.seat);nb.value=typeof cur.note==="string"?cur.note:"";
   updateSheet();
 }
 function updateSheet(){
@@ -265,17 +279,34 @@ function updateSheet(){
   var s=scoreOf(S.sel,S.seat),can=!!S.db&&S.gotScores&&!S.readOnly;
   var bs=$("crits").querySelectorAll("button");
   for(var i=0;i<bs.length;i++){var b=bs[i];b.setAttribute("aria-pressed",s[b.dataset.k]===+b.dataset.v?"true":"false");b.disabled=!can}
+  var nb=$("noteBox");nb.disabled=!can;
+  if(document.activeElement!==nb&&!draft[S.sel+"_j"+S.seat]){var nv=typeof s.note==="string"?s.note:"";if(nb.value!==nv)nb.value=nv}
   var t=tally(s);$("myTotal").textContent=t.sum;$("myCount").textContent=t.n===C.length?"· complete":"· "+t.n+" of "+C.length;
   var idx=S.startups.findIndex(function(x){return x.id===S.sel});
   $("prevBtn").disabled=idx<=0;$("nextBtn").disabled=idx<0||idx>=S.startups.length-1;
 }
+function ensureDraft(id){
+  if(!draft[id]){var cur=S.scores[id],base={};if(cur&&cur.s){C.forEach(function(c){if(valid(cur.s[c.k]))base[c.k]=cur.s[c.k]});if(typeof cur.s.note==="string"&&cur.s.note)base.note=cur.s.note.slice(0,600)}draft[id]=base}
+  return draft[id];
+}
 function tap(k,v){
   if(!S.db||!S.gotScores||S.readOnly)return;
-  var id=S.sel+"_j"+S.seat;
-  if(!draft[id]){var cur=S.scores[id],base={};if(cur&&cur.s)C.forEach(function(c){if(valid(cur.s[c.k]))base[c.k]=cur.s[c.k]});draft[id]=base}
-  if(draft[id][k]===v)delete draft[id][k];else draft[id][k]=v;
+  var id=S.sel+"_j"+S.seat,d=ensureDraft(id);
+  if(d[k]===v)delete d[k];else d[k]=v;
   updateSheet();save(S.sel,S.seat);
 }
+var noteTimer=null,notePending=null;
+function noteChanged(){
+  if(!S.db||!S.gotScores||!S.sel)return;
+  var sid=S.sel,j=S.seat,d=ensureDraft(sid+"_j"+j),v=$("noteBox").value.slice(0,600);
+  if(v.trim())d.note=v;else delete d.note;
+  notePending={sid:sid,j:j};setSync("Saving…");
+  clearTimeout(noteTimer);noteTimer=setTimeout(flushNote,500);
+}
+function flushNote(){clearTimeout(noteTimer);if(notePending){var n=notePending;notePending=null;save(n.sid,n.j)}}
+$("noteBox").addEventListener("input",noteChanged);
+$("noteBox").addEventListener("blur",flushNote);
+window.addEventListener("pagehide",flushNote);
 function save(sid,j){
   var id=sid+"_j"+j,q=queue[id]||(queue[id]={busy:false,dirty:false,body:null});
   q.body={startup:sid,juror:j,s:Object.assign({},draft[id])};
@@ -292,14 +323,14 @@ function runQueue(id){
       throw e;
     });
   }
-  loop().then(function(){q.busy=false;setSync("Saved")},function(e){q.busy=false;writeFailed(e)});
+  loop().then(function(){q.busy=false;setSync("Saved");announce()},function(e){q.busy=false;writeFailed(e)});
 }
 function ok(r){if(r&&r.error)throw r.error;return r}
 function writeFailed(e){
   setSync("Not saved",true);note("The last change did not save. Check the connection and try again.");
 }
-$("backBtn").addEventListener("click",function(){S.view="list";show()});
-function step(d){var i=S.startups.findIndex(function(x){return x.id===S.sel});var n=S.startups[i+d];if(n){S.sel=n.id;buildSheet();window.scrollTo(0,0)}}
+$("backBtn").addEventListener("click",function(){flushNote();S.view="list";show()});
+function step(d){flushNote();var i=S.startups.findIndex(function(x){return x.id===S.sel});var n=S.startups[i+d];if(n){S.sel=n.id;buildSheet();window.scrollTo(0,0)}}
 $("prevBtn").addEventListener("click",function(){step(-1)});
 $("nextBtn").addEventListener("click",function(){step(1)});
 
@@ -326,6 +357,8 @@ function renderMaster(){
     var nm=h("span","nm");nm.appendChild(h("b",null,r.st.name));
     var full=C.length*JURORS.length;
     nm.appendChild(h("span","chip"+(r.filled===full?" final":r.filled?" live":""),r.filled===full?"Final":r.filled?"Scoring, "+r.filled+" of "+full+" grades in":"Waiting"));
+    var notes=r.per.filter(function(p){return typeof p.s.note==="string"&&p.s.note.trim()});
+    if(notes.length)nm.appendChild(h("span","chip",notes.length===1?"1 note":notes.length+" notes"));
     s.appendChild(nm);
     var js=h("span","js num");
     r.per.forEach(function(p){var c=h("span",null,p.t.n?p.t.sum:"–");c.appendChild(h("small",null,p.t.n===C.length?"J"+p.j+" done":p.t.n?"J"+p.j+" "+p.t.n+"/"+C.length:"J"+p.j));js.appendChild(c)});
@@ -340,7 +373,9 @@ function renderMaster(){
       r.per.forEach(function(p){var v=p.s[c.k];if(valid(v)){sum+=v;n++}row.appendChild(h("td","num",valid(v)?v:"–"))});
       row.appendChild(h("td","num",n?(sum/n).toFixed(1):"–"));body.appendChild(row);
     });
-    tb.appendChild(body);det.appendChild(tb);d.appendChild(det);board.appendChild(d);
+    tb.appendChild(body);det.appendChild(tb);
+    if(notes.length){var jn=h("div","jnotes");notes.forEach(function(p){var n=h("div","jnote");n.appendChild(h("b",null,"Juror "+p.j+" notes"));n.appendChild(document.createTextNode(p.s.note.slice(0,600)));jn.appendChild(n)});det.appendChild(jn)}
+    d.appendChild(det);board.appendChild(d);
   });
   var ul=$("manage");ul.textContent="";
   S.startups.forEach(function(st,i){
@@ -355,14 +390,14 @@ function removeStartup(id){
   if(sureId!==id){sureId=id;clearTimeout(sureTimer);sureTimer=setTimeout(function(){sureId=null;if(S.view==="master")renderMaster()},4000);renderMaster();return}
   sureId=null;clearTimeout(sureTimer);
   setSync("Saving…");
-  S.db.from("pitch_startups").delete().eq("id",id).then(ok).then(function(){setSync("Saved");pull()},writeFailed);
+  S.db.from("pitch_startups").delete().eq("id",id).then(ok).then(function(){setSync("Saved");announce();pull()},writeFailed);
 }
 $("addForm").addEventListener("submit",function(ev){
   ev.preventDefault();
   var inp=$("addName"),name=inp.value.trim().slice(0,60);
   if(!name||!S.db||!S.gotStartups)return;
   inp.value="";inp.focus();setSync("Saving…");
-  S.db.from("pitch_startups").insert({name:name}).then(ok).then(function(){setSync("Saved");pull()},function(e){inp.value=name;writeFailed(e)});
+  S.db.from("pitch_startups").insert({name:name}).then(ok).then(function(){setSync("Saved");announce();pull()},function(e){inp.value=name;writeFailed(e)});
 });
 
 /* ---------- data ---------- */
@@ -397,18 +432,22 @@ function pull(){
     else if(failed>1){setSync("Can't reach the scores",true);note("No connection to the scores. Retrying automatically.")}
   }).then(function(){pulling=false;if(again)pull()});
 }
-function soon(){clearTimeout(pullTimer);pullTimer=setTimeout(pull,150)}
+function soon(){clearTimeout(pullTimer);pullTimer=setTimeout(pull,60)}
+var chan=null;
+function announce(){try{if(chan)chan.send({type:"broadcast",event:"changed",payload:{}})}catch(e){}}
 function start(){
   if(!window.supabase||!window.supabase.createClient){setSync("Offline",true);note("The scoring service did not load. Check the connection and reload the page.");return}
   S.db=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
   pull();
   try{
-    S.db.channel("pitch-jury")
+    chan=S.db.channel("pitch-jury",{config:{broadcast:{self:false}}});
+    chan.on("broadcast",{event:"changed"},soon)
       .on("postgres_changes",{event:"*",schema:"public",table:"pitch_startups"},soon)
       .on("postgres_changes",{event:"*",schema:"public",table:"pitch_scores"},soon)
       .subscribe();
   }catch(e){}
-  setInterval(function(){if(!document.hidden)pull()},4000);
+  var last=0;
+  setInterval(function(){if(document.hidden)return;var gap=S.view==="master"?1000:3000,now=Date.now();if(now-last>=gap){last=now;pull()}},500);
   document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
 }
 window.addEventListener("hashchange",route);
