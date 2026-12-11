@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch jury scoring</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700;800&display=swap">
+<style>
+/* Layout: one narrow column for jurors on phones, a wider ranked board for the master. Square edges, green accent. */
+:root{--bg:#f3f6f3;--surface:#ffffff;--ink:#14211b;--muted:#5b6a62;--line:#d3dbd5;--accent:#006751;--accent-ink:#ffffff;--accent-soft:#deeee8;--warn:#9a5300;--bad:#b3261e;
+--display:"Raleway","Segoe UI",Arial,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1613;--surface:#16211c;--ink:#e7efea;--muted:#9bada3;--line:#2a3a32;--accent:#43b892;--accent-ink:#05221a;--accent-soft:#1a382e;--warn:#e0a04a;--bad:#f08a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1613;--surface:#16211c;--ink:#e7efea;--muted:#9bada3;--line:#2a3a32;--accent:#43b892;--accent-ink:#05221a;--accent-soft:#1a382e;--warn:#e0a04a;--bad:#f08a80}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.15}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+.wrap.wide{max-width:920px}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--accent);padding-bottom:10px}
+.bar h1{font-size:1.25rem;font-weight:800}
+.bar .right{display:flex;gap:14px;align-items:center;font-size:.875rem}
+#sync{color:var(--muted)}
+#sync.bad{color:var(--bad);font-weight:600}
+.note{border-left:4px solid var(--warn);background:var(--surface);padding:10px 12px;font-size:.9375rem}
+</style>
+<div class="wrap" id="page">
+  <header class="bar">
+    <h1 id="title">Pitch jury scoring</h1>
+    <div class="right"><span id="sync">Connecting…</span><a href="#home" id="homeLink" hidden>Switch role</a></div>
+  </header>
+  <div class="note" id="note" hidden></div>
+
+  <style>
+  .roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .role{display:flex;flex-direction:column;gap:2px;padding:16px 12px;background:var(--accent);color:var(--accent-ink);text-decoration:none;border-radius:4px;font-family:var(--display);font-weight:700;font-size:1.125rem}
+  .role small{font-family:var(--body);font-weight:400;font-size:.8125rem;opacity:.85}
+  .role.alt{background:var(--surface);color:var(--ink);border:1px solid var(--line);grid-column:1/-1}
+  @media (max-width:420px){.roles{grid-template-columns:1fr}}
+  .rubric{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border:1px solid var(--line);background:var(--surface);border-radius:4px}
+  .rubric li{padding:10px 12px;border-top:1px solid var(--line);display:grid;grid-template-columns:1.6rem 1fr;gap:2px 8px}
+  .rubric li:first-child{border-top:0}
+  .rubric b{font-family:var(--display)}
+  .rubric span.d{grid-column:2;color:var(--muted);font-size:.9375rem}
+  .scale{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.875rem;color:var(--muted)}
+  .scale b{color:var(--ink)}
+  h2{font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  </style>
+  <section id="v-home">
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <p style="margin:0">Each juror scores every startup from 1 to 5 on eight criteria. The master scoreboard adds the three jurors up live, out of 120.</p>
+      <nav class="roles" aria-label="Choose your role">
+        <a class="role" href="#juror-1">Juror 1<small>Score pitches</small></a>
+        <a class="role" href="#juror-2">Juror 2<small>Score pitches</small></a>
+        <a class="role" href="#juror-3">Juror 3<small>Score pitches</small></a>
+        <a class="role alt" href="#master">Master scoreboard<small>Add startups and watch totals live</small></a>
+      </nav>
+      <h2>The rubric</h2>
+      <ol class="rubric" id="rubric"></ol>
+      <div class="scale"><span><b>1</b> Weak</span><span><b>2</b> Below par</span><span><b>3</b> Solid</span><span><b>4</b> Strong</span><span><b>5</b> Exceptional</span></div>
+    </div>
+  </section>
+
+  <style>
+  .list{display:flex;flex-direction:column;gap:8px}
+  .pick{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;padding:14px 12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:4px;width:100%}
+  .pick.done{border-left-color:var(--accent)}
+  .pick.part{border-left-color:var(--warn)}
+  .pick b{font-family:var(--display);font-size:1.0625rem;overflow-wrap:anywhere}
+  .pick .st{grid-column:1;font-size:.875rem;color:var(--muted)}
+  .pick .tot{grid-row:1/3;grid-column:2;font-family:var(--display);font-weight:800;font-size:1.25rem}
+  .empty{padding:18px 12px;border:1px dashed var(--line);border-radius:4px;color:var(--muted)}
+  </style>
+  <section id="v-list" hidden>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <h2>Startups pitching</h2>
+      <div class="list" id="pickList"></div>
+    </div>
+  </section>
+
+  <style>
+  .sheetHead{display:flex;flex-direction:column;gap:6px}
+  .sheetHead h3{font-size:1.5rem;font-weight:800;overflow-wrap:anywhere}
+  .linkbtn{background:none;border:0;padding:6px 0;color:var(--accent);text-decoration:underline;text-align:left}
+  .crit{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-top:1px solid var(--line)}
+  .crit b{font-family:var(--display);font-size:1.0625rem}
+  .crit p{margin:0;color:var(--muted);font-size:.9375rem}
+  .btns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .btns button{min-height:52px;background:var(--surface);border:1px solid var(--line);border-radius:4px;font-family:var(--display);font-weight:700;font-size:1.25rem}
+  .btns button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btns button:disabled{opacity:.5;cursor:default}
+  .foot{position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--accent);padding:12px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .foot .big{font-family:var(--display);font-weight:800;font-size:1.5rem}
+  .nav{display:flex;gap:8px}
+  .nav button{padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:4px;font-weight:600}
+  .nav button:disabled{opacity:.4;cursor:default}
+  </style>
+  <section id="v-sheet" hidden>
+    <div class="sheetHead">
+      <button class="linkbtn" id="backBtn" type="button">All startups</button>
+      <h3 id="sheetName"></h3>
+      <div class="scale"><span><b>1</b> Weak</span><span><b>3</b> Solid</span><span><b>5</b> Exceptional</span></div>
+    </div>
+    <div id="crits" style="margin-top:14px"></div>
+    <div class="foot">
+      <div><span class="muted">Your total</span> <span class="big num" id="myTotal">0</span><span class="muted num"> / 40</span> <span class="muted num" id="myCount"></span></div>
+      <div class="nav"><button type="button" id="prevBtn">Previous</button><button type="button" id="nextBtn">Next</button></div>
+    </div>
+  </section>
+
+  <style>
+  .board{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--surface);border-radius:4px}
+  .hrow,.row>summary{display:grid;grid-template-columns:2.25rem 1fr 12.5rem 5.5rem;gap:4px 10px;align-items:center;padding:12px}
+  .hrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:8px;padding-bottom:8px}
+  .row{border-top:1px solid var(--line)}
+  .row>summary{cursor:pointer;list-style:none}
+  .row>summary::-webkit-details-marker{display:none}
+  .rank{font-family:var(--display);font-weight:800;font-size:1.25rem;color:var(--muted)}
+  .row.first .rank{color:var(--accent)}
+  .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .nm b{font-family:var(--display);font-size:1.125rem;overflow-wrap:anywhere}
+  .chip{align-self:flex-start;font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+  .chip.final{background:var(--accent-soft);border-color:transparent;color:var(--ink)}
+  .chip.live{border-color:var(--warn);color:var(--warn)}
+  .js{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+  .js span{display:flex;flex-direction:column;font-weight:600}
+  .js small{font-weight:400;font-size:.6875rem;color:var(--muted)}
+  .total{text-align:right;font-family:var(--display);font-weight:800;font-size:1.75rem;line-height:1}
+  .total small{display:block;font-family:var(--body);font-weight:400;font-size:.75rem;color:var(--muted);margin-top:3px}
+  .hrow .js,.hrow .total{font:inherit;color:inherit}
+  .hrow .total{text-align:right}
+  .detail{padding:0 12px 14px;overflow-x:auto}
+  .detail table{border-collapse:collapse;width:100%;font-size:.9375rem}
+  .detail th,.detail td{padding:6px 8px;border-top:1px solid var(--line);text-align:center}
+  .detail th:first-child,.detail td:first-child{text-align:left}
+  .detail thead th{border-top:0;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+  @media (max-width:600px){.hrow,.row>summary{grid-template-columns:2rem 1fr 4.5rem}.js{grid-column:2/-1;grid-row:2;text-align:left;justify-items:start}.total{grid-column:3;grid-row:1}.hrow .js{display:none}}
+  .addrow{display:flex;gap:8px;flex-wrap:wrap}
+  .addrow input{flex:1 1 220px;min-width:0;padding:11px 12px;background:var(--surface);border:1px solid var(--line);border-radius:4px}
+  .addrow button,.mini{padding:11px 16px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:4px;font-weight:700}
+  .manage{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .manage li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .manage li span{overflow-wrap:anywhere;min-width:0}
+  .mini{padding:6px 10px;background:none;color:var(--bad);border:1px solid var(--line);font-weight:600;font-size:.875rem;white-space:nowrap}
+  .mini.sure{background:var(--bad);color:var(--surface);border-color:var(--bad)}
+  </style>
+  <section id="v-master" hidden>
+    <div style="display:flex;flex-direction:column;gap:24px">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h2>Live ranking</h2>
+        <div class="board" id="board"></div>
+        <p class="muted" style="margin:0;font-size:.875rem">Totals are out of 120: three jurors, eight criteria, 5 points each. Tap a startup for the score on each criterion.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h2>Startups</h2>
+        <form class="addrow" id="addForm">
+          <label for="addName" style="position:absolute;left:-9999px">Startup name</label>
+          <input id="addName" maxlength="60" autocomplete="off" placeholder="Startup name, in pitch order">
+          <button type="submit" id="addBtn">Add startup</button>
+        </form>
+        <ul class="manage" id="manage"></ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+"use strict";
+var C=[
+ {k:"problem",n:"Problem",d:"A real, painful problem and a clear picture of who has it."},
+ {k:"solution",n:"Solution",d:"The product solves that problem and you understood it quickly."},
+ {k:"market",n:"Market",d:"A defined first customer and a market big enough to matter."},
+ {k:"model",n:"Business model",d:"How it makes money: price, costs and a path to profit."},
+ {k:"traction",n:"Traction",d:"Evidence so far: users, pilots, sales or customer interviews."},
+ {k:"edge",n:"Competition and edge",d:"Knows the alternatives and has a reason to win."},
+ {k:"team",n:"Team",d:"The right people for this, with the skills to build it."},
+ {k:"pitch",n:"Pitch and ask",d:"Clear, confident delivery, a specific ask, strong answers in Q&A."}
+];
+var MAXJ=C.length*5, JURORS=[1,2,3];
+var S={db:null,startups:[],scores:{},gotStartups:false,gotScores:false,view:"home",seat:0,sel:null,readOnly:false};
+var draft={}, queue={}, openRows={}, sureId=null, sureTimer=null;
+function $(id){return document.getElementById(id)}
+function h(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e}
+function valid(v){return v===1||v===2||v===3||v===4||v===5}
+function tally(s){var sum=0,n=0;if(s&&typeof s==="object")C.forEach(function(c){var v=s[c.k];if(valid(v)){sum+=v;n++}});return {sum:sum,n:n}}
+function scoreOf(sid,j){var id=sid+"_j"+j;if(j===S.seat&&draft[id])return draft[id];var d=S.scores[id];return d&&d.s&&typeof d.s==="object"?d.s:{}}
+
+/* rubric on the home view */
+C.forEach(function(c,i){var li=h("li");li.appendChild(h("span","muted num",i+1));li.appendChild(h("b",null,c.n));li.appendChild(h("span","d",c.d));$("rubric").appendChild(li)});
+
+function setSync(t,bad){var e=$("sync");e.textContent=t;e.className=bad?"bad":""}
+function note(t){var e=$("note");if(!t){e.hidden=true;return}e.textContent=t;e.hidden=false}
+
+/* ---------- routing ---------- */
+function route(){
+  var hsh=(location.hash||"").replace("#","");
+  var m=/^juror-([123])$/.exec(hsh);
+  if(m){S.seat=+m[1];S.view=S.sel&&find(S.sel)?"sheet":"list"}
+  else if(hsh==="master"){S.seat=0;S.view="master"}
+  else{S.seat=0;S.view="home";S.sel=null}
+  show();
+}
+function show(){
+  $("v-home").hidden=S.view!=="home";
+  $("v-list").hidden=S.view!=="list";
+  $("v-sheet").hidden=S.view!=="sheet";
+  $("v-master").hidden=S.view!=="master";
+  $("page").className="wrap"+(S.view==="master"?" wide":"");
+  $("homeLink").hidden=S.view==="home";
+  $("title").textContent=S.seat?"Juror "+S.seat:(S.view==="master"?"Master scoreboard":"Pitch jury scoring");
+  if(S.view==="list")renderList();
+  if(S.view==="sheet")buildSheet();
+  if(S.view==="master")renderMaster();
+}
+function find(id){for(var i=0;i<S.startups.length;i++)if(S.startups[i].id===id)return S.startups[i];return null}
+
+/* ---------- juror: list ---------- */
+function renderList(){
+  var box=$("pickList");box.textContent="";
+  if(!S.startups.length){box.appendChild(h("div","empty",S.gotStartups?"No startups yet. They appear here as soon as the master adds them.":"Loading startups…"));return}
+  S.startups.forEach(function(st){
+    var t=tally(scoreOf(st.id,S.seat));
+    var b=h("button","pick"+(t.n===C.length?" done":t.n?" part":""));b.type="button";
+    b.appendChild(h("b",null,st.name));
+    b.appendChild(h("span","tot num",t.n?t.sum:"–"));
+    b.appendChild(h("span","st num",t.n===C.length?"Done, "+t.sum+" / "+MAXJ:t.n?t.n+" of "+C.length+" scored":"Not scored yet"));
+    b.addEventListener("click",function(){S.sel=st.id;S.view="sheet";show();window.scrollTo(0,0)});
+    box.appendChild(b);
+  });
+}
+
+/* ---------- juror: score sheet ---------- */
+function buildSheet(){
+  var st=find(S.sel);if(!st){S.sel=null;S.view="list";show();return}
+  $("sheetName").textContent=st.name;
+  var box=$("crits");box.textContent="";
+  C.forEach(function(c){
+    var row=h("div","crit");row.appendChild(h("b",null,c.n));row.appendChild(h("p",null,c.d));
+    var g=h("div","btns");g.setAttribute("role","group");g.setAttribute("aria-label",c.n+" score");
+    for(var v=1;v<=5;v++){(function(v){
+      var b=h("button",null,v);b.type="button";b.dataset.k=c.k;b.dataset.v=v;b.setAttribute("aria-pressed","false");
+      b.addEventListener("click",function(){tap(c.k,v)});g.appendChild(b);
+    })(v)}
+    row.appendChild(g);box.appendChild(row);
+  });
+  updateSheet();
+}
+function updateSheet(){
+  if(S.view!=="sheet")return;
+  var s=scoreOf(S.sel,S.seat),can=!!S.db&&S.gotScores&&!S.readOnly;
+  var bs=$("crits").querySelectorAll("button");
+  for(var i=0;i<bs.length;i++){var b=bs[i];b.setAttribute("aria-pressed",s[b.dataset.k]===+b.dataset.v?"true":"false");b.disabled=!can}
+  var t=tally(s);$("myTotal").textContent=t.sum;$("myCount").textContent=t.n===C.length?"· complete":"· "+t.n+" of "+C.length;
+  var idx=S.startups.findIndex(function(x){return x.id===S.sel});
+  $("prevBtn").disabled=idx<=0;$("nextBtn").disabled=idx<0||idx>=S.startups.length-1;
+}
+function tap(k,v){
+  if(!S.db||!S.gotScores||S.readOnly)return;
+  var id=S.sel+"_j"+S.seat;
+  if(!draft[id]){var cur=S.scores[id],base={};if(cur&&cur.s)C.forEach(function(c){if(valid(cur.s[c.k]))base[c.k]=cur.s[c.k]});draft[id]=base}
+  if(draft[id][k]===v)delete draft[id][k];else draft[id][k]=v;
+  updateSheet();save(S.sel,S.seat);
+}
+function save(sid,j){
+  var id=sid+"_j"+j,q=queue[id]||(queue[id]={busy:false,dirty:false,body:null});
+  q.body={startup:sid,juror:j,s:Object.assign({},draft[id])};
+  if(q.busy){q.dirty=true;return}
+  runQueue(id);
+}
+function runQueue(id){
+  var q=queue[id];q.busy=true;setSync("Saving…");
+  var tries=0;
+  function once(){q.dirty=false;var b=q.body;return S.db.from("pitch_scores").upsert({startup_id:b.startup,juror:b.juror,scores:b.s,updated_at:new Date().toISOString()},{onConflict:"startup_id,juror"}).then(ok)}
+  function loop(){
+    return once().then(function(){tries=0;if(q.dirty)return loop()},function(e){
+      if(tries<2){tries++;return new Promise(function(r){setTimeout(r,600+Math.random()*600)}).then(loop)}
+      throw e;
+    });
+  }
+  loop().then(function(){q.busy=false;setSync("Saved")},function(e){q.busy=false;writeFailed(e)});
+}
+function ok(r){if(r&&r.error)throw r.error;return r}
+function writeFailed(e){
+  setSync("Not saved",true);note("The last change did not save. Check the connection and try again.");
+}
+$("backBtn").addEventListener("click",function(){S.view="list";show()});
+function step(d){var i=S.startups.findIndex(function(x){return x.id===S.sel});var n=S.startups[i+d];if(n){S.sel=n.id;buildSheet();window.scrollTo(0,0)}}
+$("prevBtn").addEventListener("click",function(){step(-1)});
+$("nextBtn").addEventListener("click",function(){step(1)});
+
+/* ---------- master ---------- */
+function renderMaster(){
+  var board=$("board");board.textContent="";
+  var head=h("div","hrow");head.appendChild(h("span",null,"#"));head.appendChild(h("span",null,"Startup"));
+  var hj=h("span","js");JURORS.forEach(function(j){hj.appendChild(h("span",null,"Juror "+j))});head.appendChild(hj);head.appendChild(h("span","total",null)).textContent="Total";
+  board.appendChild(head);
+  if(!S.startups.length){var e=h("div","empty",S.gotStartups?"No startups yet. Add the teams below, in pitch order, and jurors will see them straight away.":"Loading the scoreboard…");e.style.margin="12px";board.appendChild(e)}
+  var rows=S.startups.map(function(st){
+    var per=JURORS.map(function(j){return {j:j,s:scoreOf(st.id,j),t:tally(scoreOf(st.id,j))}});
+    var total=0,filled=0;per.forEach(function(p){total+=p.t.sum;filled+=p.t.n});
+    return {st:st,per:per,total:total,filled:filled};
+  });
+  rows.sort(function(a,b){return b.total-a.total||a.st.order-b.st.order});
+  var rank=0,prev=null;
+  rows.forEach(function(r,i){
+    if(r.total!==prev){rank=i+1;prev=r.total}
+    var d=document.createElement("details");d.className="row"+(r.total&&rank===1?" first":"");d.open=!!openRows[r.st.id];
+    d.addEventListener("toggle",function(){openRows[r.st.id]=d.open});
+    var s=document.createElement("summary");
+    s.appendChild(h("span","rank num",r.filled?rank:"–"));
+    var nm=h("span","nm");nm.appendChild(h("b",null,r.st.name));
+    var full=C.length*JURORS.length;
+    nm.appendChild(h("span","chip"+(r.filled===full?" final":r.filled?" live":""),r.filled===full?"Final":r.filled?"Scoring, "+r.filled+" of "+full+" grades in":"Waiting"));
+    s.appendChild(nm);
+    var js=h("span","js num");
+    r.per.forEach(function(p){var c=h("span",null,p.t.n?p.t.sum:"–");c.appendChild(h("small",null,p.t.n===C.length?"J"+p.j+" done":p.t.n?"J"+p.j+" "+p.t.n+"/"+C.length:"J"+p.j));js.appendChild(c)});
+    s.appendChild(js);
+    var tot=h("span","total num",r.filled?r.total:"–");tot.appendChild(h("small",null,"/ 120"));s.appendChild(tot);
+    d.appendChild(s);
+    var det=h("div","detail"),tb=document.createElement("table"),th=document.createElement("thead"),tr=document.createElement("tr");
+    ["Criterion","J1","J2","J3","Average"].forEach(function(x){tr.appendChild(h("th",null,x))});th.appendChild(tr);tb.appendChild(th);
+    var body=document.createElement("tbody");
+    C.forEach(function(c){
+      var row=document.createElement("tr");row.appendChild(h("td",null,c.n));var sum=0,n=0;
+      r.per.forEach(function(p){var v=p.s[c.k];if(valid(v)){sum+=v;n++}row.appendChild(h("td","num",valid(v)?v:"–"))});
+      row.appendChild(h("td","num",n?(sum/n).toFixed(1):"–"));body.appendChild(row);
+    });
+    tb.appendChild(body);det.appendChild(tb);d.appendChild(det);board.appendChild(d);
+  });
+  var ul=$("manage");ul.textContent="";
+  S.startups.forEach(function(st,i){
+    var li=h("li");li.appendChild(h("span",null,(i+1)+". "+st.name));
+    var b=h("button","mini"+(sureId===st.id?" sure":""),sureId===st.id?"Tap again to remove with its scores":"Remove");b.type="button";
+    b.addEventListener("click",function(){removeStartup(st.id)});li.appendChild(b);ul.appendChild(li);
+  });
+  $("addBtn").disabled=!S.db||S.readOnly;
+}
+function removeStartup(id){
+  if(!S.db)return;
+  if(sureId!==id){sureId=id;clearTimeout(sureTimer);sureTimer=setTimeout(function(){sureId=null;if(S.view==="master")renderMaster()},4000);renderMaster();return}
+  sureId=null;clearTimeout(sureTimer);
+  setSync("Saving…");
+  S.db.from("pitch_startups").delete().eq("id",id).then(ok).then(function(){setSync("Saved");pull()},writeFailed);
+}
+$("addForm").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var inp=$("addName"),name=inp.value.trim().slice(0,60);
+  if(!name||!S.db||!S.gotStartups)return;
+  inp.value="";inp.focus();setSync("Saving…");
+  S.db.from("pitch_startups").insert({name:name}).then(ok).then(function(){setSync("Saved");pull()},function(e){inp.value=name;writeFailed(e)});
+});
+
+/* ---------- data ---------- */
+function refresh(){
+  if(S.view==="list")renderList();
+  else if(S.view==="sheet"){if(!find(S.sel)){S.sel=null;S.view="list";show()}else updateSheet()}
+  else if(S.view==="master")renderMaster();
+}
+var SB_URL="https://zwhjmqyizqhycoqdhhay.supabase.co";
+/* Public (anon) key: safe to ship in the page. Access is limited by row level security on the two pitch_ tables. */
+var SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3aGptcXlpenFoeWNvcWRoaGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MDkxNTUsImV4cCI6MjA5ODk4NTE1NX0.zZ3BLqYKZ6r0G5o5SIsGE-sls48e0ktRHXKR-e6GlVU";
+var pulling=false,again=false,pullTimer=null,failed=0,lastSig="";
+function pull(){
+  if(!S.db)return;
+  if(pulling){again=true;return}
+  pulling=true;again=false;
+  Promise.all([
+    S.db.from("pitch_startups").select("id,name,sort_order").order("sort_order",{ascending:true}).then(ok),
+    S.db.from("pitch_scores").select("startup_id,juror,scores").then(ok)
+  ]).then(function(res){
+    S.startups=(res[0].data||[]).filter(function(x){return x&&typeof x.name==="string"&&x.name}).map(function(x){return {id:x.id,name:x.name.slice(0,60),order:Number(x.sort_order)||0}});
+    var m={};(res[1].data||[]).forEach(function(x){m[x.startup_id+"_j"+x.juror]={s:x.scores&&typeof x.scores==="object"?x.scores:{}}});
+    var sig=JSON.stringify([S.startups,m]),first=!S.gotScores;
+    S.scores=m;S.gotStartups=true;S.gotScores=true;
+    if(failed||$("sync").textContent==="Connecting…"){setSync("Live");note("")}
+    failed=0;
+    if(first||sig!==lastSig){lastSig=sig;refresh()}
+  },function(e){
+    failed++;
+    var missing=e&&(e.code==="PGRST205"||e.code==="42P01");
+    if(missing){setSync("Not set up",true);note("The scoring database is not set up yet, so nothing can be saved.")}
+    else if(failed>1){setSync("Can't reach the scores",true);note("No connection to the scores. Retrying automatically.")}
+  }).then(function(){pulling=false;if(again)pull()});
+}
+function soon(){clearTimeout(pullTimer);pullTimer=setTimeout(pull,150)}
+function start(){
+  if(!window.supabase||!window.supabase.createClient){setSync("Offline",true);note("The scoring service did not load. Check the connection and reload the page.");return}
+  S.db=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
+  pull();
+  try{
+    S.db.channel("pitch-jury")
+      .on("postgres_changes",{event:"*",schema:"public",table:"pitch_startups"},soon)
+      .on("postgres_changes",{event:"*",schema:"public",table:"pitch_scores"},soon)
+      .subscribe();
+  }catch(e){}
+  setInterval(function(){if(!document.hidden)pull()},4000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
+}
+window.addEventListener("hashchange",route);
+route();
+start();
+})();
+</script>
+</body>
+</html>
